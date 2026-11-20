@@ -82,8 +82,12 @@ def main():
         step = ck["step"]
         torch.set_rng_state(ck["rng"].cpu()); torch.cuda.set_rng_state(ck["cuda_rng"].cpu())
         print(f"resumed at step {step}")
+        if (out / "loss.jsonl").exists():  # drop log lines written after the checkpoint
+            lines = [l for l in (out / "loss.jsonl").read_text().splitlines() if json.loads(l)["step"] <= step]
+            (out / "loss.jsonl").write_text("".join(l + "\n" for l in lines))
     else:
         (out / "config.json").write_text(json.dumps(vars(args), indent=2))
+        (out / "loss.jsonl").unlink(missing_ok=True)
         print(f"{sum(p.numel() for p in model.parameters()) / 1e6:.1f}M parameters, {len(data)} images")
 
     def save():
