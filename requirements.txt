@@ -1,0 +1,8 @@
+torch>=2.0
+torchvision
+pytorch-ignite
+pytorch-fid
+numpy
+pillow
+matplotlib
+kagglehub
