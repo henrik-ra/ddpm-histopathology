@@ -61,18 +61,20 @@ def score(fake, real, device, batch=100):
 
 
 @torch.no_grad()
-def generate(snapshot, n, ddim, device, batch=256):
+def generate(snapshot, n, ddim, device, partial, batch=256):
+    """n images from the EMA weights; batches are appended to `partial` so an interrupted run continues."""
     ck = torch.load(snapshot, map_location=device)
     a = ck["args"]
     model = UNet(a["ch"], tuple(int(m) for m in a["ch_mult"].split(",")), dropout=a["dropout"],
                  image_size=a["size"]).to(device).eval()
     model.load_state_dict({k: v.float() for k, v in ck["ema"].items()})
     diffusion = Diffusion(a["T"], a["schedule"], device)
-    out = []
-    for i in range(0, n, batch):
+    out = list(torch.load(partial)) if partial.exists() else []
+    for i in range(sum(len(o) for o in out), n, batch):
         with torch.autocast("cuda", dtype=torch.bfloat16):
             x = diffusion.sample(model, min(batch, n - i), a["size"], device, steps=ddim)
         out.append(((x.float() + 1) * 127.5).round().clamp(0, 255).to(torch.uint8).cpu())
+        torch.save(out, partial)
         print(f"  {snapshot.name}: {i + len(out[-1])}/{n}", flush=True)
     return torch.cat(out)
 
@@ -101,8 +103,11 @@ def main():
             continue
         cache = run / f"gen_{snap.stem}_{sampler}_{n}.pt"
         t0 = time.time()
-        fake = torch.load(cache) if cache.exists() else generate(snap, n, args.ddim, device)
-        torch.save(fake, cache)
+        if not cache.exists():
+            partial = cache.with_suffix(".partial")
+            torch.save(generate(snap, n, args.ddim, device, partial), cache)
+            partial.unlink(missing_ok=True)
+        fake = torch.load(cache)
         t1 = time.time()
         m = score(fake, real, device)
         res = {"snapshot": snap.name, "step": int(snap.stem.split("_")[1]), "sampler": sampler, "n": n, **m,
