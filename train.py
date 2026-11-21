@@ -110,8 +110,9 @@ def main():
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         with torch.no_grad():
+            decay = min(args.ema, (1 + step) / (10 + step))  # EMA warmup: short averaging window early on
             for pe, pm in zip(ema.parameters(), model.parameters()):
-                pe.lerp_(pm, 1 - args.ema)
+                pe.lerp_(pm, 1 - decay)
         step += 1
         losses.append(loss.item())
         if step % 100 == 0:
