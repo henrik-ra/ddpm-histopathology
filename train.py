@@ -103,7 +103,7 @@ def main():
         x0 = augment(data[idx].float() / 127.5 - 1)
         for g in opt.param_groups:
             g["lr"] = args.lr * min(1.0, (step + 1) / args.warmup)
-        with torch.autocast("cuda", dtype=torch.bfloat16):
+        with torch.autocast("cuda", dtype=torch.bfloat16, enabled=torch.cuda.is_bf16_supported()):
             loss = diffusion.loss(model, x0)
         opt.zero_grad(set_to_none=True)
         loss.backward()
@@ -128,7 +128,7 @@ def main():
         if step % args.snap_every == 0 or step == args.steps:
             torch.save({"ema": {k: v.half() for k, v in ema.state_dict().items()}, "step": step, "args": vars(args)},
                        out / f"ema_{step:06d}.pt")
-            with torch.autocast("cuda", dtype=torch.bfloat16):
+            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=torch.cuda.is_bf16_supported()):
                 imgs = diffusion.sample(ema, 64, args.size, device, steps=100)
             save_image(imgs.float() * 0.5 + 0.5, out / f"samples_{step:06d}.png", nrow=8)
 

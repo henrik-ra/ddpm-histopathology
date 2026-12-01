@@ -71,7 +71,7 @@ def generate(snapshot, n, ddim, device, partial, batch=256):
     diffusion = Diffusion(a["T"], a["schedule"], device)
     out = list(torch.load(partial)) if partial.exists() else []
     for i in range(sum(len(o) for o in out), n, batch):
-        with torch.autocast("cuda", dtype=torch.bfloat16):
+        with torch.autocast("cuda", dtype=torch.bfloat16, enabled=torch.cuda.is_bf16_supported()):
             x = diffusion.sample(model, min(batch, n - i), a["size"], device, steps=ddim)
         out.append(((x.float() + 1) * 127.5).round().clamp(0, 255).to(torch.uint8).cpu())
         torch.save(out, partial)
