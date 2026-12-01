@@ -4,3 +4,5 @@ __pycache__/
 .ipynb_checkpoints/
 *.pt
 mwo7e9vwanz26z.pdf
+report/*
+!report/report.pdf
